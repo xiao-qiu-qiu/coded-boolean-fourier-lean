@@ -1,0 +1,488 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\E}{\mathbb E}
+\newcommand{\PP}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\F}{\mathbb F}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\cost}{\operatorname{cost}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\sone}{S_1}
+\setlength{\emergencystretch}{1em}
+\title{Coded thin slices and the linear Fourier sum\\of a cyclic Boolean function}
+\author{Research manuscript --- Unconditional Lean 4.36.0 Formalization}
+\date{15 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+For every degree budget $d$ we construct an odd cyclic Boolean function with
+equal, positive singleton coefficients whose sum is at least
+$d^{1/2+10^{-28}}/1024$, on at most $d^{1+10^{-12}}$ variables.
+The exponents are small, but the construction gives a fixed-scale
+quantitative mechanism: a distance-three code permits simultaneous corrections
+at many leaf words, and slicing by the actual sum removes the
+accumulated uncertainty of the bins. We prove the amplification estimate
+directly, including a uniform finite-batch argument. A complementary necklace construction gives exact cyclic symmetry.
+\end{abstract}
+
+\smallskip
+\noindent\textbf{Verification status and attribution.}
+Theorem~\ref{thm:main} and Corollary~1 have been unconditionally formalized in \textbf{Lean~4.36.0} purely over Mathlib (41 modules, 717 declarations, 559 theorems, zero \texttt{sorry}, zero custom axioms, zero \texttt{native\_decide}; transitive axioms strictly \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}). Both top-level declarations are stated directly over finite Boolean cubes \texttt{Fin n -> Bool} without custom wrapper predicates, and the exported 37,252-theorem closure passes empty-environment \texttt{leanchecker --from-export} replay (Appendix~\ref{app:lean}).
+
+\smallskip\noindent
+This work was conducted through human--AI collaboration. The core mathematical construction and Lean~4 formalization were developed \emph{primarily by AI systems} (GPT-6.3-Astra via Dots and Codex) over Mathlib. Gemini~4~Neon (Antigravity) assisted with independent top-level statement/axiom auditing, verification-kit packaging, manuscript editing, and the Chinese edition. The human author directed problem selection, workflow orchestration, independent verification, and academic integrity review, and assumes responsibility for the published results.
+
+
+\section{Result and scope}
+Write $\widehat f(S)=\E[f(X)\prod_{i\in S}X_i]$ on independent uniform
+signs, $\deg f=\max\{|S|:\widehat f(S)\ne0\}$ for $f\ne0$, and
+$S_j(f)=\sum_{|S|=j}\widehat f(S)$. All functions called Boolean below
+take values in $\{-1,1\}$. Put
+\[
+ \delta=10^{-28},\qquad \delta_*=6\delta/5,\qquad \rho=10^{-12},\qquad \alpha=\tfrac12+\delta.
+\]
+\begin{theorem}\label{thm:main}
+For each integer $d\ge1$ there is an odd cyclically invariant Boolean function on
+$n\le d^{1+\rho}$ signs, of degree at most $d$, with
+\[
+ \widehat f(\{1\})=\cdots=\widehat f(\{n\})>0,\qquad
+ \sone(f)\ge d^\alpha/1024 .
+\]
+The choices can be made by deterministic finite search.
+\end{theorem}
+
+This concerns the square-root question of Gopalan and Servedio
+\cite[p.~9]{od}, not its sharper majority variant.
+OpenAI \cite[Theorem~1.1]{oa} proved unbounded violations, expressly
+without a useful estimate on dimension growth. Their retained-variance
+framework and the cancellation of a report indicator by subtracting
+a box are our starting point; cf.\ \cite[Sections~2--4]{oa}.
+Towell's subsequent public verification material \cite{towell} already
+gives explicit budgets: in its notation the batch size is $2^{512}n^2$
+at dimension $n$, with $4A^2\,2^{1442840692}$ steps for parameter $A$.
+Those are sufficient budgets, not obstructions.
+
+In fact the existence of \emph{some} power gain by itself follows
+from \cite{oa}. A witness $g$ with $\sone(g)>2\sqrt{\deg g}$ can be
+made odd by $z g(zx)$ at cost at most one extra degree, preserving
+the old singletons; reflect the extra input if needed. Iterating
+substitution into disjoint blocks of this balanced witness multiplies
+singleton sums (by Fourier expansion), while degree is submultiplicative.
+Thus neither the bare existence of a power nor mere effectivity is
+the point here. Our contribution is a different, simultaneous packing
+and slicing argument giving the stated explicit exponent, dimension
+budget and cyclic symmetry together. No result of
+\cite{oa,towell} is used as a black box. The parameters are not optimized,
+and finite search is not intended to be efficient.
+
+\section{Observations and the numerical law}
+An observation $F$ is a finite-valued function of independent signs.
+Its cost is the largest degree of a nonempty cell indicator.
+With $H$ the sum of its input signs put $T=\E[H\mid F]$ and
+$v=\E T^2$. The score $T$ is centered. A tuple on disjoint input
+blocks has additive scores and at most additive cost, by independence
+and multiplication of indicators. A function of a tuple cannot increase
+cost. More generally a linear combination of functions of at most $s$
+of its entries has degree at most $s$ times the largest entry cost.
+For any report $R$ computed from the tuple, its score is the conditional
+expectation given $R$ of the sum of the entry scores, by the tower law.
+
+We maintain $v>0$ and $\E T^4\le4v^2$, initially true for a single sign.
+Take the following fixed parameters:
+\[
+ N=10^{110},\quad m=5\cdot10^9,\quad
+ D=(m+1)N,\quad B=(m+2)N,\quad \lambda=8\cdot10^{-16}.
+\]
+An input to the reporting rule will be
+$U=(T_1+\cdots+T_N)/\sqrt{Nv}$ for independent copies.
+Let $\nu$ be its law and $\Phi$ the standard normal distribution function,
+with density $\phi$.
+
+\begin{lemma}\label{lem:law}
+The input is centered, of variance one, with fourth moment at most
+four, and $|\PP(U\le t)-\Phi(t)|\le\eps=10^{-12}$ for all real $t$.
+The same bound holds with strict inequality in the probability.
+\end{lemma}
+\begin{proof}
+Expansion gives the fourth moment bound $3+1/N$. For a direct normal
+comparison, smooth a left half-line at its right endpoint with transition
+of width $\eps$, using
+$1-10s^3+15s^4-6s^5$ on $[0,1]$, extended by constants.
+After rescaling the second derivative is Lipschitz with constant
+$60\eps^{-3}$. Replace the $N$ standardized summands one by one
+by independent standard normals, always dividing by $\sqrt N$.
+Conditional Taylor expansion through second order cancels the matched
+terms. Both absolute third moments are at most two by Cauchy--Schwarz.
+The combined remainder is at most
+$40\eps^{-3}/\sqrt N=4\cdot10^{-18}$. Smoothing just above and just
+below the endpoint and using $\sup\phi<0.4$ proves the claim,
+also for left limits.
+\end{proof}
+
+Set
+\[
+ h=1/500,\qquad c=3/5,\qquad R=23/5,\qquad b=2300.
+\]
+Partition $[-R,R)$ into $b$ consecutive half-open intervals $I_j$ of
+length $2h$, and put $J_j=I_j+c$, with midpoint $a_j$.
+For $u\in I_j$ set $j(u)=j$; for $u$ outside the partition use
+the index $j_*$ with $J_{j_*}=[0,2h)$. Write
+$p_j=\nu(I_j)$ and $q_j=\nu(J_j)$.
+\begin{lemma}\label{lem:bill}
+We have $\min_j q_j\ge2\cdot10^{-9}$, $q_{j_*}\ge0.0015$, and
+\[
+ L:=\E\frac{(U+c-a_{j(U)})^2+4h^2/3}{q_{j(U)}}<0.15 .
+\]
+\end{lemma}
+\begin{proof}
+Each interval mass differs from the corresponding normal mass by
+at most $2\eps$. Use $0.398<\phi(0)<0.4$, and $|x|\le5.2$ on the
+translated bins. In particular
+$2h\cdot0.398\exp(-5.2^2/2)-2\eps>2\cdot10^{-9}$;
+using $2h$ in place of $5.2$ gives the claim at $j_*$.
+For $r_j$ the right endpoint of $I_j$, density comparison gives
+\[
+ \frac{p_j}{q_j}\le
+ (1+2\eps/q_j)e^{c r_j+c^2/2}+2\eps/q_j
+ \le 1.001 e^{c r_j+c^2/2}+0.001.
+\]
+Bounding the right sum by an integral shifted by $2h$,
+\[
+ \sum_j e^{c r_j+c^2/2}
+ \le \frac{\exp(cR+c^2/2+2ch)}{2ch}<\frac{20}{2ch}.
+\]
+Thus $\sum_jp_j/q_j<8500$. On the central intervals the contribution
+to $L$ is at most $(7h^2/3)8500<0.08$.
+
+On $E=\{U\notin[-R,R)\}$ use the exact first two moments.
+The functions $x\ind_{[-R,R)}(x)$ and $x^2\ind_{[-R,R)}(x)$ have
+total variations at most $4R$ and $4R^2$. Hence their expectation
+errors are bounded by these quantities times $\eps$ (integrate
+against the difference of the distribution functions, using left
+limits at the jumps). With $a=0.4\cdot2.55\cdot10^{-5}>\phi(R)$,
+normal tail integration gives
+\[
+ \begin{split}
+ \PP(E)&\le 2a/R+2\eps,\qquad
+ |\E[U\ind_E]|\le 4R\eps,\\
+ \E[U^2\ind_E]&\le 2a(R+1/R)+4R^2\eps .
+ \end{split}
+\]
+Indeed $\int_R^\infty\phi(x)\,dx\le\phi(R)/R$ and the second moment
+tail follows by parts. Since $a_{j_*}=h$, the remaining contribution is
+bounded by
+\[
+ \frac{2a(R+1/R)+4R^2\eps+8cR\eps+
+       (c^2+4h^2/3)(2a/R+2\eps)}{0.0015}<0.07.
+\]
+All decimal endpoints are rational. For example, the exponential
+comparisons here follow by summing through term $80$ at a nonnegative
+argument $x$, bounding the remaining tail by term $81$ divided by
+$1-x/82$, and taking reciprocals for negative arguments.
+\end{proof}
+
+\section{Many words with one missing leaf}
+Take $m+2$ independent inputs $U,Z_1,\ldots,Z_m,W$ of law $\nu$.
+Label a leaf $Z_i$ by $j$ when $Z_i\in J_j$, and by $0$ otherwise.
+Let $Y$ be the resulting word of length $m$.
+Call a word good if all $b$ positive symbols occur. Then
+\[
+ \PP(Y\text{ good})\ge 1-b e^{-10}>3/4
+\]
+by Lemma~\ref{lem:bill}. Color the good words by
+\[
+ \left(\sum_i y_i\bmod 4601,\quad
+       \sum_i i y_i\bmod P\right),\qquad P=5000000029 .
+\]
+Here $P>m$ is prime (trial division up to $70711$ suffices).
+Two distinct words of one color have Hamming distance at least three.
+Indeed a difference on at most two coordinates has absolute sum at
+most $4600$, so the two changes must be nonzero opposites if the
+first color agrees. Their weighted sum is nonzero modulo $P$.
+Choose a color class $\mathcal C$ of largest probability mass,
+discarding zero-mass words, so
+\[
+ \sum_{y\in\mathcal C}\pi_y>\frac{3}{4\cdot4601 P},
+ \qquad \pi_y=\PP(Y=y).
+\]
+For each such $y$ designate the first occurrence $i_y(j)$ of each
+positive label $j$. This code costs a factor polynomial in the
+alphabet size and word length, instead of the mass of one specified box.
+
+\subsection*{A slice of the actual sum}
+Fix $\theta\in[0,4h)$ and let $t$ run over $\theta+4h\mathbb Z$.
+Write $S=\sum_i Z_i$. For $y\in\mathcal C$ define events, with
+$j=j(U)$ and $i=i_y(j)$ in the second line, by
+\begin{align*}
+ B_{y,t}&=\{Y=y,\quad S-t-c\in[-h,h)\},\\
+ P_{y,t}&=\{Y_\ell=y_\ell\ (\ell\ne i),\quad
+              S-Z_i-t-c+a_j\in[-2h,2h)\},\\
+ A_{y,t}&=P_{y,t}\setminus B_{y,t}.
+\end{align*}
+We have $B_{y,t}\subseteq P_{y,t}$ since on the former event
+$Z_i-a_j\in[-h,h)$. The $P_{y,t}$ are pairwise disjoint: for
+distinct words use distance three, and for a fixed word use the
+half-open intervals of length $4h$. For each fixed $\theta$ only
+finitely many events are nonempty. The indicator of $P_{y,t}$ is a
+sum over $j$ of functions of $U$ and all but one leaf, while that of
+$B_{y,t}$ omits $U$. Subtraction shows that $\ind_{A_{y,t}}$
+is a linear combination of functions of at most $m$ inputs.
+
+On $A_{y,t}$ the report is a tagged triple $(y,t,W)$. Off the union
+it reports the tuple $(U,Z_1,\ldots,Z_m)$ with a different tag. Every
+cell indicator is a linear combination of functions of at most $m+1$
+inputs: in the first case multiply $\ind_{A_{y,t}}$ by an indicator
+in $W$; in the second case membership is determined by the displayed
+tuple itself. This use of the backup score $W$ separates the cost of
+the default report from that of the rare tags.
+
+\begin{lemma}\label{lem:increment}
+For some choice of offset, the conditional expectation of
+$V=U+S+W$ given the report has second moment at least $m+1+\lambda$.
+\end{lemma}
+\begin{proof}
+Predict $V$ by $t+W$ on $A_{y,t}$ and $U+S$ off the union.
+Compared with always using $U+S$ (error variance one), the reduction
+in mean squared error is
+\[
+ \Delta(\theta)=\sum_{y,t}
+ \E\big[(\ind_{P_{y,t}}-\ind_{B_{y,t}})(1-(U+S-t)^2)\big],
+\]
+by independence of $W$. On a $B$ term integrate out $U$, obtaining
+$-(S-t)^2$ before the subtraction. On a $P$ term first fix $U$ and
+the other leaves, then integrate out $Z_i$, obtaining
+$-(U+S-Z_i-t)^2$. These identities use only centering and variance one.
+
+Now average $\theta$ uniformly over $[0,4h)$. Summation over $t$
+followed by this average means integration on the line divided by $4h$.
+For a fixed word the subtracted $B$ terms therefore contribute
+\[
+ \frac{\pi_y}{4h}\int_{-h}^h(c+s)^2\,ds
+   =\pi_y(c^2/2+h^2/6).
+\]
+For $P$, conditional on $U=u$, requiring the other labels costs
+probability $\pi_y/q_{j(u)}$. The integral of the squared prediction
+error remaining after cancellation is
+\[
+ \frac{1}{4h}\int_{-2h}^{2h}(u+c-a_{j(u)}+s)^2\,ds
+ =(u+c-a_{j(u)})^2+4h^2/3.
+\]
+Thus the $P$ contribution averaged also over $U$ is $-\pi_y L$.
+In particular, no bound on the sum of the within-bin variances of
+the other $m-1$ leaves is needed. By Lemma~\ref{lem:bill},
+\[
+ \E_\theta\Delta(\theta)
+ =\sum_{y\in\mathcal C}\pi_y(c^2/2+h^2/6-L)
+ >\frac{0.03\cdot 3}{4\cdot4601P}>\lambda .
+\]
+Fix a successful offset. Conditional expectation minimizes squared
+error, and $\E V^2=m+2$, proving the lemma.
+\end{proof}
+
+This choice is finite even though the averaging was continuous.
+The numerical scores have finite algebraic supports. In one period
+the membership tables change only at finitely many algebraic endpoints;
+enumerate the endpoints and one interior sample per complementary
+interval, labeling each $t$ by its grid index. One can maximize the
+actual retained variance over these tables by rational arithmetic
+on the underlying signs. No approximation or generic-position
+convention is needed.
+
+\section{Iteration and odd readout}
+If the old observation has cost at most $d_0$, each input costs at most
+$Nd_0$ and the report costs at most $Dd_0$. Its new score is
+$\sqrt{Nv}\,\E[V\mid\text{report}]$ by the tower law. Thus
+\[
+ v'\ge Nv(m+1+\lambda),\qquad
+ \E[(T')^4]\le (Nv)^2\{3(m+2)^2+(m+2)\}\le4(v')^2.
+\]
+The fourth moment bound uses conditional Jensen, independence and
+Lemma~\ref{lem:law}. In particular the same $N$ suffices at every stage.
+The elementary comparisons
+\[
+ B\le D^{1+\rho},\qquad 1+\frac{\lambda}{m+1}\ge D^{2\delta_*}
+\]
+follow from $240<\log D<300$ and $\tfrac12 x\le\log(1+x)\le x$
+for $0\le x\le1$. Starting from a sign, after $t$ stages we have
+$B^t$ input signs, cost at most $D^t$, and variance at least
+$D^{t(1+2\delta_*)}$.
+
+\begin{lemma}\label{lem:odd}
+For each integer $r\ge1$ there is an odd Boolean function $g$
+on $n_0\le r^{1+\rho}$ signs of degree at most $r$ with
+$\sone(g)\ge r^{1/2+\delta_*}/8$.
+\end{lemma}
+\begin{proof}
+Use a dictator for $r=1$. Otherwise take $D^t\le r-1<D^{t+1}$
+and $K=\lfloor(r-1)/D^t\rfloor$. Take the sign (ties positive)
+of the sum $Q$ of $K$ independent copies of the stage-$t$ score.
+This Boolean function $g_0$ has degree at most $KD^t$, and
+\[
+ \sone(g_0)=\E|Q|\ge\tfrac12\sqrt{K v}
+ \ge \tfrac14 \sqrt r\,(D^t)^{\delta_*} \ge r^{1/2+\delta_*}/8,
+\]
+where $v$ is the stage variance. Here the first equality is conditional
+expectation against the sum of all input signs; H\"older gives
+$\E|Q|\ge(\E Q^2)^{3/2}/(\E Q^4)^{1/2}$ and
+$\E Q^4\le4(Kv)^2$. We used $KD^t\ge r/4$,
+$D^t\ge r/(2D)$ and $(2D)^{\delta_*}<2$.
+Pass to $g(x,z)=z g_0(zx)$, odd with degree increased by at most one.
+The old singleton coefficients are unchanged, and the new one is
+$\E g_0$; reflect the last input if it is negative. Finally
+$KB^t+1\le(KD^t)^{1+\rho}+1\le r^{1+\rho}$.
+\end{proof}
+
+
+\section{From arbitrary odd functions to cyclic ones}
+A cyclic function is invariant under rotating its entire list of
+coordinates by one place. No symmetry of the observation above is
+required. We turn its odd readout into a cyclic Boolean function using
+a cheap internal selector and a separate fallback for periodic selectors.
+
+\begin{lemma}\label{lem:necklace}
+For every $t\ge1$ there are cyclic, balanced Boolean functions
+$\xi_t,\psi_t$ on $b'=35^t$ signs such that $\xi_t$ is even of degree
+at most $34^t$ and $\psi_t$ is odd of degree at most $33^t$.
+\end{lemma}
+\begin{proof}
+On 35 signs consider antipodal pairs $\{x,-x\}$ under cyclic rotation.
+No rotation takes $x$ to $-x$ since the rotation has odd order. Thus
+the pair orbit length equals the least period of its members.
+There is one pair orbit of length one and $(2^7-2)/(2\cdot7)=9$
+orbits of length seven. There are $(2^{35}-2^7-2^5+2)/(2\cdot35)$
+orbits of length 35, by excluding periods dividing five or seven.
+Select the orbit of length one, three of length seven, and
+$(2^{33}-22)/35$ of length 35. The last number is an integer within
+the available count. These selected orbits contain exactly $2^{33}$
+pairs, half of all pairs. Let $\xi_1$ be positive on them and negative
+elsewhere. It is even, balanced, cyclic and of degree at most 34.
+Take $\psi_1(x)=\xi_1(x)\prod_{i=1}^{35}x_i$; taking complements of
+the Fourier supports gives degree at most 33 since $\xi_1$ has no
+constant term and is even. Also $\psi_1$ is odd and cyclic.
+
+Iterate each function with itself, separately, on disjoint blocks.
+Balance is preserved, degrees multiply at most, and the parities
+are as stated. At each step index the inputs by $i+35j$,
+$0\le i<35$, with $i$ the block and $j$ its internal index.
+A shift by one moves the blocks cyclically and rotates one block
+internally at the carry. This proves the cyclic assertion inductively.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+A dictator suffices for $d<4096$ since $\alpha<3/4$. Otherwise choose
+the least integer $t$ with $(35/34)^t\ge d^\rho$, and put
+\[
+ b'=35^t,\qquad r=\lfloor d/(4b')\rfloor .
+\]
+We have $t\ge1$ and $b'\le35d^{124\rho}$ since $(35/34)^{124}>35$.
+Thus $d/(4b')\ge d^{9/10}/140>10$, whence
+$r\ge9$ and $r\ge d/(8b')$.
+Take $g$ from Lemma~\ref{lem:odd}, reflecting individual input signs
+to make all singleton coefficients nonnegative. Pad to the least odd
+number $s\ge\max(n_0,9)$ with dummy variables. Then
+\[
+ s\le 2r^{1+\rho},\qquad s\,34^t\le 2r b',\qquad
+ n=s b'\le d^{1+\rho}.
+\]
+Use $s$ blocks of $b'$ signs. In block $i$ write $H_i$ for the
+sign sum, $M_i=\sgn H_i$, $Y_i=\xi_t(x^{(i)})$, and
+$Z_i=\psi_t(x^{(i)})$. The word $Y$ consists of independent fair
+signs. If all its rotations are distinct, let $\sigma$ be the rotation
+taking $Y$ to its lexicographically least rotation, and output
+$g(\sigma M)$. Otherwise output $\prod_i Z_i$.
+
+The output $f$ is odd since each $Y_i$ is even and $s$ is odd.
+It is invariant under cyclic block shifts and internal block rotations,
+hence cyclic on all $n$ inputs by the same interleaved indexing as in
+Lemma~\ref{lem:necklace}. Each selector event is a function of $Y$
+of degree at most $s\,34^t$ in the original signs. Multiplying by
+the appropriate output gives
+\[
+ \deg f\le s\,34^t+\max(rb',s\,33^t)\le4rb'\le d.
+\]
+
+To verify correlation, condition on $Y$. The blocks remain independent
+and each retains sign-reversal symmetry. Thus $M_i$ is fair and
+$\E[H_i\mid M_i,Y]=M_i\mu_i$ where $\mu_i=\E[|H_i|\mid Y]$.
+We have $\mu_i\ge\sqrt{b'}/20$ uniformly: every atom of a sum of
+$b'$ signs has mass at most $1/\sqrt{b'}$. Indeed
+$4^{-a}\binom{2a}{a}\le(2a+1)^{-1/2}$ by induction, and the maximal
+atom for length $2a+1$ equals that for length $2a+2$. The interval
+$|H_i|<\sqrt{b'}/8$ contains at most $\sqrt{b'}/8+1$ lattice values.
+Conditioning on its block letter can at most double its probability,
+and $2(1/8+1/\sqrt{35})<3/5$. This proves the uniform lower bound.
+
+On a nonperiodic word, $\E[f\sum_i H_i\mid Y]$ is the sum of the
+singleton coefficients of $g$ in permuted order, each multiplied by the
+corresponding $\mu_i$. It is at least $\sqrt{b'}\,\sone(g)/20$.
+On a periodic word the conditional correlation is zero: in each term
+another block contributes a centered odd factor $Z_i$.
+A periodic word has period dividing $s$ and strictly smaller than $s$,
+hence least period at most $s/3$. Its probability is at most
+$s\,2^{-2s/3}<1/4$ by counting, as $s\ge9$ is odd.
+Consequently
+\[
+ \sone(f)\ge\frac{3}{4}\frac{\sqrt{b'}}{20}\frac{r^{1/2+\delta_*}}8
+ \ge d^\alpha/1024 .
+\]
+Indeed $\sqrt{rb'}\ge\sqrt d/3$ and
+$r^{\delta_*}\ge(d^{1-124\rho}/280)^{\delta_*}
+\ge(4/5)d^\delta$. Cyclic invariance makes the singleton coefficients
+equal, completing the proof.
+\end{proof}
+
+\begin{corollary}
+For integers $1\le j\le d$ there is a cyclic Boolean function of
+degree at most $d$ on at most $d^{1+\rho}$ signs, with no Fourier
+coefficients below level $j$, and
+\[
+ S_j(f)\ge\left(\frac{(d/j)^\alpha}{2048}\right)^j .
+\]
+All nonzero level-$j$ coefficients are equal and positive.
+\end{corollary}
+\begin{proof}
+Take the product on $j$ disjoint blocks of copies from the theorem
+with budget $\lfloor d/j\rfloor$, interleaving the blocks for cyclicity.
+Every block has zero mean, so a term at level $j$ must use exactly
+one singleton in each block. The budget and bound follow since
+$\lfloor d/j\rfloor\ge d/(2j)$.
+\end{proof}
+
+\appendix
+\begingroup\sloppy
+\section{Unconditional Lean 4.36.0 formalization}\label{app:lean}
+
+Theorem~\ref{thm:main} and Corollary~1 have been formalized unconditionally in Lean~4.36.0 (release \texttt{\scriptsize 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9}) purely over Mathlib commit \texttt{\scriptsize fc4f59e577feb1a4956671bc04ac18aaaf8cd842}.
+
+Both exported declarations reside in \texttt{src/CodedBoolean.lean} under namespace \texttt{CodedBoolean}, stated purely via finite Boolean cubes \texttt{Fin n -> Bool}, uniform expectations, and real arithmetic:
+\begin{itemize}
+\item \texttt{CodedBoolean.cyclic\_boolean\_fourier} (Theorem~\ref{thm:main}): for every $d\ge 1$, exhibits $n\le d^{1+10^{-12}}$ and an odd cyclically invariant Boolean function of degree $\le d$ with equal positive singleton coefficients summing to at least $d^{1/2+10^{-28}}/1024$.
+\item \texttt{CodedBoolean.cyclic\_boolean\_layer} (Corollary~1): for every $1\le j\le d$, exhibits a cyclic Boolean function of degree $\le d$ on $n\le d^{1+10^{-12}}$ variables with vanishing coefficients below level $j$, equal positive nonzero level-$j$ coefficients, and level-$j$ sum at least $((d/j)^{1/2+10^{-28}}/2048)^j$.
+\end{itemize}
+
+A clean rebuild and whole-corpus audit (41 modules, 717 declarations, 559 theorems) confirmed zero \texttt{sorry}, zero custom axioms, and transitive axiom union strictly $\{\text{\texttt{propext}},\,\text{\texttt{Classical.choice}},\,\text{\texttt{Quot.sound}}\}$. The exported proof closure passes standalone empty-environment \texttt{leanchecker --from-export} replay (\texttt{Lean default kernel accepts the solution}, exit code~0):
+\begin{itemize}
+\item Export \texttt{coded-boolean-fourier.jsonl} (323,869,387 bytes, 37,252 theorem records) SHA-256:\\
+\texttt{\scriptsize 6937be547963c9cd2ac2fb8321faed34261d9db7e5dfd48edcf30b412434183c}
+\end{itemize}
+\endgroup
+
+\begin{thebibliography}{9}
+\bibitem{od} R. O'Donnell, \emph{Open Problems in Analysis of Boolean
+Functions}, arXiv:1204.6447v1 (2012), p.~9.
+\bibitem{oa} OpenAI, \emph{Unbounded Violations of the Square-Root
+Degree Bound}, September 26, 2026, family 192, \texttt{openai/math},
+commit \texttt{adc7f1241b42}, Theorem~1.1 and Sections~2--4.
+\bibitem{towell} A. R. Towell, \emph{Family 192: certify explicit
+reporting and recursive budgets}, public verification material,
+\texttt{piiiico/openai-math-counterexamples}, GitHub pull request~6,
+October 17, 2026, \texttt{rows/192/amplification}.
+\end{thebibliography}
+\end{document}
+

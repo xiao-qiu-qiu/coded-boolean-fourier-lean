@@ -1,0 +1,143 @@
+\documentclass[11pt,a4paper,UTF8]{ctexart}
+\usepackage[margin=24mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\newtheorem{theorem}{定理}
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newcommand{\E}{\mathbb E}
+\newcommand{\PP}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\sone}{S_1}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+
+\title{\bfseries 编码薄切片与循环布尔函数的一次 Fourier 和\\[4pt]
+\large （中文译本 --- Lean~4.36.0 无条件形式化验证版）}
+\author{研究手稿 --- 英文原稿配套中文译本}
+\date{2026 年 12 月 15 日}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+对任意整数次数预算 $d\ge 1$，我们构造定义在至多 $d^{1+10^{-12}}$ 个变量上的奇性、全坐标循环不变布尔函数 $f$，其所有一次 Fourier 系数相等且为正，且一次系数之和至少为 $d^{1/2+10^{-28}}/1024$。尽管定量指数较小，该构造提供了一种固定尺度的显式机制：利用汉明距离为 $3$ 的双校验编码在大量叶字上实现同步修正，并通过按实际和值作薄切片来消除分箱累积的不确定性。我们给出完整的自包含放大证明，并借助 $35$ 位循环项链选择器实现精确的循环对称性及高阶层推论。
+\end{abstract}
+
+\smallskip
+\noindent\textbf{形式化验证状态与贡献说明。}
+主定理（定理~\ref{thm:main}）与高阶层推论（推论~1）均已在 \textbf{Lean~4.36.0} 中纯基于 Mathlib 无条件形式化（共 41 个模块、717 条声明、559 条定理，零 \texttt{sorry}、零自定义公理、零 \texttt{native\_decide}；传递公理严格为 \texttt{propext}、\texttt{Classical.choice}、\texttt{Quot.sound}）。两条顶层声明均直接陈述在有限布尔立方体 \texttt{Fin n -> Bool} 上，不依赖自定义包装谓词；导出的 37,252 条定理闭包已通过空环境独立 \texttt{leanchecker --from-export} 内核重放（附录~\ref{app:lean}）。
+
+\smallskip\noindent
+本研究通过人机协作完成。核心数学构造与 Lean~4 形式化\textbf{主要由 AI 系统（GPT-6.3-Astra，经由 Dots 与 Codex）完成}，纯基于 Mathlib；Gemini~4~Neon（Antigravity）协助完成了顶层陈述与公理审计、复验包封装、英文稿修订与本中文译本整理。人类作者负责选题、工作流编排、独立复验与学术诚信审核，并对公开发布的成果承担责任。
+
+\section{主结果与研究范围}
+在独立均匀 $\{-1,1\}$ 变量上记 $\widehat f(S)=\E[f(X)\prod_{i\in S}X_i]$、$\deg f=\max\{|S|:\widehat f(S)\ne 0\}$ 以及 $S_j(f)=\sum_{|S|=j}\widehat f(S)$。所有布尔函数均取值于 $\{-1,1\}$。固定参数
+\[
+ \delta=10^{-28},\qquad \delta_*=\frac{6}{5}\delta,\qquad \rho=10^{-12},\qquad \alpha=\frac12+\delta.
+\]
+
+\begin{theorem}\label{thm:main}
+对每个整数 $d\ge 1$，存在定义在 $n\le d^{1+\rho}$ 个 $\{-1,1\}$ 变量上、次数至多为 $d$ 的奇性全坐标循环不变布尔函数 $f$，满足
+\[
+ \widehat f(\{1\})=\cdots=\widehat f(\{n\})>0,\qquad
+ \sone(f)\ge \frac{d^\alpha}{1024}.
+\]
+该构造中的参数选择可通过确定性有限搜索完成。
+\end{theorem}
+
+该问题对应 Gopalan 与 Servedio \cite[p.~9]{od} 提出的布尔函数一次 Fourier 和平方根次数界问题（而非更强的多数函数变体）。OpenAI \cite[Theorem~1.1]{oa} 证明了无界违背，但未给出有用的维数增长界；Towell \cite{towell} 在随后的公开复验材料中给出了显式迭代预算。本文的贡献不在于仅仅证明幂次增益存在或可有效化，而在于提出一种新的同步打包与薄切片论证，同时给出显式幂次增益 $\alpha=\frac12+10^{-28}$、近线性维数预算 $n\le d^{1+10^{-12}}$ 以及精确的奇性与全坐标循环不变性，且不将 \cite{oa,towell} 作为黑箱引用。
+
+\section{观测模型与定量中心极限定理}
+称独立符号变量的有限值函数 $F$ 为一个\emph{观测}，其\emph{代价}定义为所有非空胞腔指示函数的最大次数。记 $H$ 为输入符号之和，得分 $T=\E[H\mid F]$，保留方差 $v=\E T^2$。在不相交输入块上取元组时，得分可加且代价至多可加；而由塔性质，基于元组计算的任意报告 $R$ 的得分恰为条件期望。
+
+在递归过程中我们维持不变量 $v>0$ 且 $\E T^4\le 4v^2$（单符号显然满足）。固定常数：
+\[
+ N=10^{110},\quad m=5\cdot 10^9,\quad D=(m+1)N,\quad B=(m+2)N,\quad \lambda=8\cdot 10^{-16}.
+\]
+对 $N$ 份独立副本令标准化输入 $U=(T_1+\cdots+T_N)/\sqrt{Nv}$，其分布记为 $\nu$，标准正态分布与密度记为 $\Phi,\phi$。
+
+\begin{lemma}\label{lem:law}
+输入 $U$ 均值为 $0$、方差为 $1$、四阶矩不超过 $4$，且对所有实数 $t$ 满足 $|\PP(U\le t)-\Phi(t)|\le \eps=10^{-12}$（严格不等号同样成立）。
+\end{lemma}
+
+证明采用逐坐标 Lindeberg 替换与五次平滑截断核 $1-10s^3+15s^4-6s^5$（在形式化中等价地通过带紧支撑的 Stein 方程实现）。进一步取 $h=1/500$、$c=3/5$、$R=23/5$、$b=2300$，将 $[-R,R)$ 均分为 $b$ 个长 $2h$ 的区间 $I_j$，并令 $J_j=I_j+c$（中点 $a_j$），定义箱索引 $j(u)$（区间外映射到含 $[0,2h)$ 的 $j_*$）及质量 $p_j=\nu(I_j),q_j=\nu(J_j)$。
+
+\begin{lemma}\label{lem:bill}
+恒有 $\min_j q_j\ge 2\cdot 10^{-9}$、$q_{j_*}\ge 0.0015$，以及
+\[
+ L:=\E\frac{(U+c-a_{j(U)})^2+4h^2/3}{q_{j(U)}}<0.15.
+\]
+\end{lemma}
+
+\section{距离为三的叶字编码与实际和薄切片}
+取 $m+2$ 个独立同分布输入 $U,Z_1,\ldots,Z_m,W\sim \nu$。若 $Z_i\in J_j$ 则记叶标签 $Y_i=j$，否则为 $0$，构成长为 $m$ 的字 $Y$。称 $Y$ 为\emph{好字}若全部 $b$ 个正符号都出现，则 $\PP(Y\text{ 为好字})\ge 1-be^{-10}>3/4$。按双校验码对好字染色：
+\[
+ \left(\sum_i y_i\bmod 4601,\quad \sum_i iy_i\bmod P\right),\qquad P=5000000029\text{（素数）}.
+\]
+同色不同好字的汉明距离至少为 $3$！取概率质量最大的色类 $\mathcal C$，其总质量超过 $\frac{3}{4\cdot 4601 P}$。对每个 $y\in\mathcal C$，指定各正符号 $j$ 的首次出现位置 $i_y(j)$。该编码仅付出多项式级质量损耗，而非单个指定箱的指数小概率。
+
+固定相位 $\theta\in[0,4h)$，令 $t$ 遍历 $\theta+4h\Z$，记 $S=\sum_i Z_i$。对 $y\in\mathcal C$ 及 $j=j(U),i=i_y(j)$，定义：
+\begin{align*}
+ B_{y,t}&=\{Y=y,\ S-t-c\in[-h,h)\},\\
+ P_{y,t}&=\{Y_\ell=y_\ell\ (\ell\ne i),\ S-Z_i-t-c+a_j\in[-2h,2h)\},\\
+ A_{y,t}&=P_{y,t}\setminus B_{y,t}.
+\end{align*}
+因为汉明距离 $\ge 3$ 且区间互不相交，所有 $P_{y,t}$ 两两不交；同时 $B_{y,t}\subseteq P_{y,t}$，故 $\ind_{A_{y,t}}=\ind_{P_{y,t}}-\ind_{B_{y,t}}$ 是至多依赖 $m$ 个输入的函数的线性组合！在 $A_{y,t}$ 上报告 $(y,t,W)$，在其并集外报告 $(U,Z_1,\ldots,Z_m)$，则每个报告胞腔至多依赖 $m+1$ 个输入，总代价不超过 $D=(m+1)N$ 倍旧代价。
+
+\begin{lemma}\label{lem:increment}
+存在相位 $\theta$（且可取自有限格点），使得 $V=U+S+W$ 在该报告下的条件期望二阶矩至少为 $m+1+\lambda$。
+\end{lemma}
+
+\noindent\textit{核心抵消。}
+在 $A_{y,t}$ 上用 $t+W$ 预测 $V$，在其外用 $U+S$ 预测。对 $\theta\in[0,4h)$ 平均后，$B$ 项给出正增益 $\pi_y(c^2/2+h^2/6)$，而 $P$ 项给出精确误差 $-\pi_y L$，完全无需控制其余 $m-1$ 片叶子的箱内方差之和！由引理~\ref{lem:bill} 得平均均方误差缩减至少为 $\sum_{y\in\mathcal C}\pi_y(c^2/2+h^2/6-L)>\lambda$。
+
+\section{迭代放大、奇性读出与循环项链对称化}
+每轮迭代满足 $v'\ge Nv(m+1+\lambda)$、$\E[(T')^4]\le 4(v')^2$，且 $B\le D^{1+\rho}$、$1+\frac{\lambda}{m+1}\ge D^{2\delta_*}$。从单符号出发迭代 $t$ 轮后，变量数 $B^t$、代价 $\le D^t$、方差 $\ge D^{t(1+2\delta_*)}$。取 $K=\lfloor(r-1)/D^t\rfloor$ 份独立得分和的符号函数并做奇化 $g(x,z)=zg_0(zx)$，即得：
+
+\begin{lemma}\label{lem:odd}
+对每个整数 $r\ge 1$，存在定义在 $n_0\le r^{1+\rho}$ 个符号上、次数不超过 $r$ 的奇布尔函数 $g$，满足 $\sone(g)\ge r^{1/2+\delta_*}/8$。
+\end{lemma}
+
+为了从一般奇函数提升到全坐标循环不变函数，我们在 $35$ 位符号上构造平衡循环偶选择器 $\xi_1$（次数 $\le 34$）与奇备用函数 $\psi_1(x)=\xi_1(x)\prod_{i=1}^{35}x_i$（次数 $\le 33$），并按交错索引 $i+35j$ 自迭代 $t$ 轮得到 $b'=35^t$ 位上的循环平衡函数 $\xi_t,\psi_t$（在形式化中 $\xi_1$ 也可直接通过 $5\times 7$ 阵列的行列奇偶校验显式构造）。
+
+将奇函数 $g$ 填充至奇数个块 $s\ge \max(n_0,9)$，每块 $b'=35^t$ 个变量并按交错顺序排成总长 $n=sb'\le d^{1+\rho}$。每块计算符号和 $H_i$、多数位 $M_i=\sgn H_i$、偶选择器 $Y_i=\xi_t(x^{(i)})$ 与奇备用值 $Z_i=\psi_t(x^{(i)})$。当选择器字 $Y$ 非周期时，令 $\sigma$ 将 $Y$ 旋转至字典序最小旋转并输出 $g(\sigma M)$；周期时输出备用乘积 $\prod_i Z_i$。该输出 $f$ 严格为奇函数、全坐标循环不变、次数不超过 $s\cdot 34^t+\max(rb',s\cdot 33^t)\le 4rb'\le d$。在非周期字（概率 $>3/4$）上条件期望放大至少 $\sqrt{b'}/20$ 倍，总计给出 $\sone(f)\ge d^\alpha/1024$，证毕定理~\ref{thm:main}。
+
+\begin{corollary}
+对任意整数 $1\le j\le d$，存在定义在至多 $d^{1+\rho}$ 个变量上、次数不超过 $d$ 的循环布尔函数 $f$，其在低于 $j$ 层的所有 Fourier 系数为零，第 $j$ 层所有非零系数相等且为正，且
+\[
+ S_j(f)\ge \left(\frac{(d/j)^\alpha}{2048}\right)^j.
+\]
+\end{corollary}
+
+证明只需取 $j$ 份不相交块上预算为 $\lfloor d/j\rfloor$ 的定理~\ref{thm:main} 函数并交错相乘即可。
+
+\appendix
+\begingroup\sloppy
+\section{Lean 4.36.0 无条件形式化验证清单}\label{app:lean}
+
+定理~\ref{thm:main} 与推论~1 已在 Lean~4.36.0（\texttt{\scriptsize 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9}）上纯基于 Mathlib（\texttt{\scriptsize fc4f59e577feb1a4956671bc04ac18aaaf8cd842}）完成无条件形式化。
+
+两条顶层声明均位于 \texttt{src/CodedBoolean.lean} 的 \texttt{CodedBoolean} 命名空间，直接陈述在有限布尔立方体 \texttt{Fin n -> Bool} 上：
+\begin{itemize}
+\item \texttt{CodedBoolean.cyclic\_boolean\_fourier}（定理~\ref{thm:main}）：对每个 $d\ge 1$，给出 $n\le d^{1+10^{-12}}$ 与次数 $\le d$ 的奇循环布尔函数，其一次系数相等为正且和 $\ge d^{1/2+10^{-28}}/1024$。
+\item \texttt{CodedBoolean.cyclic\_boolean\_layer}（推论~1）：对每个 $1\le j\le d$，给出次数 $\le d$、变量数 $\le d^{1+10^{-12}}$ 的循环布尔函数，低于 $j$ 层系数全为零，第 $j$ 层非零系数相等为正且层和 $\ge ((d/j)^{1/2+10^{-28}}/2048)^j$。
+\end{itemize}
+
+全部 41 个模块（717 条声明、559 条定理）完整无缓存复编与全库审计确认零 \texttt{sorry}、零自定义公理、零 \texttt{native\_decide}，传递公理严格为 $\{\text{\texttt{propext}},\,\text{\texttt{Classical.choice}},\,\text{\texttt{Quot.sound}}\}$。导出文件通过空环境独立 \texttt{leanchecker --from-export} 回放（返回 \texttt{Lean default kernel accepts the solution}，退出码 0）：
+\begin{itemize}
+\item 导出闭包 \texttt{coded-boolean-fourier.jsonl}（323,869,387 字节，37,252 条定理）SHA-256：\\
+\texttt{\scriptsize 6937be547963c9cd2ac2fb8321faed34261d9db7e5dfd48edcf30b412434183c}
+\end{itemize}
+\endgroup
+
+\begin{thebibliography}{9}
+\bibitem{od} R. O'Donnell, \emph{Open Problems in Analysis of Boolean Functions}, arXiv:1204.6447v1 (2012), p.~9.
+\bibitem{oa} OpenAI, \emph{Unbounded Violations of the Square-Root Degree Bound}, September 26, 2026, family 192, \texttt{openai/math}, commit \texttt{adc7f1241b42}, Theorem~1.1 and Sections~2--4.
+\bibitem{towell} A. R. Towell, \emph{Family 192: certify explicit reporting and recursive budgets}, public verification material, \texttt{piiiico/openai-math-counterexamples}, GitHub PR~6, October 17, 2026.
+\end{thebibliography}
+\end{document}
